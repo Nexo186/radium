@@ -60,7 +60,10 @@ static class Program
         {
             ConfigTests(temp);
 
-            if (VirtualMachine.IsHypervisorAvailable(out string detail))
+            bool whp = VirtualMachine.IsHypervisorAvailable(out string detail);
+            ManagerTests(temp, whp);
+
+            if (whp)
             {
                 Console.WriteLine("WHP hypervisor present.");
                 LifecycleTests(temp);
@@ -357,6 +360,110 @@ static class Program
             Equal(VmState.Stopped, machine.State, "state after reset");
             Equal("", machine.LastError, "last error after reset");
             Equal("recovered", machine.ReadGuestText(TinyGuest.OutputGpa, TinyGuest.MaxMessageLength), "guest output");
+        });
+    }
+
+    private static void ManagerTests(string temp, bool whp)
+    {
+        Check("manager creates, lists and deletes machines", () =>
+        {
+            string folder = Path.Combine(temp, "manager-store");
+            Directory.CreateDirectory(folder);
+            string image = Path.Combine(folder, "boot.bin");
+            File.WriteAllBytes(image, TinyGuest.BuildMessageImage("manager output"));
+
+            var manager = new VmManager(new VmStore(folder));
+            VmConfig created = manager.Create("Manager Machine", 8, image);
+            Equal("Manager Machine", created.Name, "name");
+            Equal(8, created.MemoryMb, "memory");
+            Equal(1, created.Processors, "processors");
+            Equal(VmState.Stopped, manager.Status.State, "initial state");
+
+            var list = manager.List();
+            Equal(1, list.Count, "machine count");
+            Equal("Manager Machine", list[0].Name, "listed name");
+
+            manager.Delete(created.Name);
+            Equal(0, manager.List().Count, "machine count after delete");
+            if (!File.Exists(image)) throw new Exception("delete must not remove the boot image");
+        });
+
+        Check("manager refuses a duplicate machine name", () =>
+        {
+            string folder = Path.Combine(temp, "manager-duplicate");
+            Directory.CreateDirectory(folder);
+            string image = Path.Combine(folder, "boot.bin");
+            File.WriteAllBytes(image, new byte[] { 0xF4 });
+
+            var manager = new VmManager(new VmStore(folder));
+            manager.Create("Same Name", 4, image);
+            Throws<InvalidOperationException>(() => manager.Create(" Same Name ", 4, image), "already exists");
+            Throws<InvalidOperationException>(() => manager.Create("  ", 4, image), "machine name");
+            Throws<InvalidOperationException>(() => manager.Create("Other", 4, ""), "boot image");
+            Throws<InvalidOperationException>(
+                () => manager.Create("Other", 4, Path.Combine(folder, "missing.bin")), "not found");
+            Equal(1, manager.List().Count, "machine count");
+        });
+
+        if (!whp) return;
+
+        Check("manager runs a machine and reports its output", () =>
+        {
+            string folder = Path.Combine(temp, "manager-run");
+            Directory.CreateDirectory(folder);
+            string image = Path.Combine(folder, "boot.bin");
+            File.WriteAllBytes(image, TinyGuest.BuildMessageImage("manager output"));
+
+            var manager = new VmManager(new VmStore(folder));
+            VmConfig config = manager.Create("Run Machine", 1, image);
+
+            VmManagerStatus final = null;
+            using var finished = new ManualResetEventSlim();
+            manager.StatusChanged += status =>
+            {
+                final = status;
+                if (status.State != VmState.Running) finished.Set();
+            };
+
+            manager.Start(config);
+            if (!finished.Wait(15000)) throw new Exception("the run did not end");
+
+            Equal(VmState.Stopped, final.State, "final state");
+            Equal("Run Machine", final.MachineName, "machine name");
+            Equal("manager output", final.Output, "guest output");
+            Equal("", final.Error, "error");
+            Equal(false, manager.IsRunning, "is running");
+        });
+
+        Check("manager stops a running machine and refuses a second start", () =>
+        {
+            string folder = Path.Combine(temp, "manager-stop");
+            Directory.CreateDirectory(folder);
+            string image = Path.Combine(folder, "spin.bin");
+            File.WriteAllBytes(image, new byte[] { 0xEB, 0xFE }); // jmp $
+
+            var manager = new VmManager(new VmStore(folder));
+            VmConfig config = manager.Create("Spinning Machine", 1, image);
+
+            using var finished = new ManualResetEventSlim();
+            manager.StatusChanged += status =>
+            {
+                if (status.State != VmState.Running) finished.Set();
+            };
+
+            manager.Start(config);
+            var watch = Stopwatch.StartNew();
+            while (!manager.IsRunning && watch.ElapsedMilliseconds < 5000)
+                Thread.Sleep(10);
+            Equal(true, manager.IsRunning, "is running");
+
+            Throws<InvalidOperationException>(() => manager.Start(config), "is running");
+            Throws<InvalidOperationException>(() => manager.Delete("Spinning Machine"), "running");
+
+            manager.Stop();
+            if (!finished.Wait(5000)) throw new Exception("stop did not end the run");
+            Equal(false, manager.IsRunning, "is running after stop");
+            Equal(VmState.Stopped, manager.Status.State, "state after stop");
         });
     }
 }

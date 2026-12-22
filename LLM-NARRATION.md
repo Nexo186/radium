@@ -21,9 +21,12 @@ the GUI.
 
 - `core/Radium.Core.csproj`, `core/VmCore.cs` — assembler (lines → bytecode),
   `RadiumVm`, and `Vcpu` (16 registers r0–r15, `zf`, value stack, `Step`/`Run`)
-- `gui/Radium.GUI.csproj`, `gui/Program.cs`, `gui/Form1.cs` — WinForms GUI:
-  program dropdown (Demo, factorial, countdown, Custom...), Open Program...,
-  Run button, output text box; errors are shown in the UI
+- `gui/Radium.GUI.csproj`, `gui/Program.cs`, `gui/Form1.cs` — WinForms GUI with
+  two tabs. **Bytecode VM**: program dropdown (Demo, factorial, countdown,
+  Custom...), Open Program..., Run button, output text box. **Machines**: saved
+  machine list, details box, Start/Stop, New.../Delete/Refresh, run log; errors
+  are shown in the log and in message boxes
+- `gui/NewMachineDialog.cs` — name, memory and boot image for a new machine
 - `gui/Programs/factorial.txt`, `gui/Programs/countdown.txt` — bundled examples
 - `tests/Radium.Core.Tests.csproj`, `tests/Program.cs` — dependency-free C#
   test runner for the VM core (6 passing tests)
@@ -42,10 +45,15 @@ the GUI.
   - `VmStore.cs` — one config file per machine under `%APPDATA%\Radium\Machines`
   - `TinyGuest.cs` — real-mode test guest: writes a message at GPA 0x2000, int3
   - `WhpNative.cs` — native declarations
-- `tests/Radium.Engine.Tests/` — 21 tests: config parsing/validation, boot
-  factory, store, and the WHP lifecycle (boot, inspect, reset, stop of a
-  spinning guest from another thread, dispose during a run, fault and
-  recovery). WHP tests print SKIP on a host without the hypervisor
+  - `VmManager.cs` — the layer the GUI uses: `List`/`Create`/`Delete` through a
+    `VmStore`, and `Start`/`Stop` of one machine at a time on a background
+    thread. Publishes a `VmManagerStatus` (state, machine name, guest output,
+    error) and raises `StatusChanged`; the GUI marshals it to the UI thread
+- `tests/Radium.Engine.Tests/` — 24 tests: config parsing/validation, boot
+  factory, store, manager (create/list/delete, duplicate name, run and output,
+  stop, refuse a second start), and the WHP lifecycle (boot, inspect, reset,
+  stop of a spinning guest from another thread, dispose during a run, fault
+  and recovery). WHP tests print SKIP on a host without the hypervisor
 - `legacy/` — original Node.js bytecode VM (`src/`, `examples/`, `tests/`,
   `package.json`, `README.md`), kept for reference; still runnable with Node
 
@@ -83,8 +91,10 @@ CD-ROM devices, GPU passthrough. The config format already reserves `disk`,
 
 A full VM (display, networking, snapshots) would need more Windows APIs:
 Virtual Disk APIs, Hyper-V management APIs, DirectX/WDDM and IOMMU. None of
-that exists yet. The GUI is a manager for bytecode programs plus one WHP guest
-entry; machine files are managed through `VmStore` in code, not in the GUI.
+that exists yet. The GUI manages saved machines through `VmManager`, which
+keeps all WHP calls inside `engine/`. Guest output is read from guest address
+0x2000 after a run (the tiny-guest convention) until a real guest console
+exists.
 
 ## Notes
 

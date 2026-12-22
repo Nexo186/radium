@@ -15,12 +15,17 @@ The GUI has **no external runtime dependency** — the VM core is pure C#
   P/Invoke. `VirtualMachine` holds the lifecycle, `VmConfig` the machine file,
   `BootSource` the boot-image abstraction, `VmStore` a folder of machines, and
   `TinyGuest` the small real-mode guest used as a test image. `WhpNative` holds
-  the native declarations.
-- `gui/` — `Radium.GUI` (WinForms app): program dropdown, Open Program...,
-  Run button, output text box
+  the native declarations. `VmManager` is the small layer the GUI uses: it
+  lists, creates and deletes machines and runs one at a time on a background
+  thread.
+- `gui/` — `Radium.GUI` (WinForms app) with two tabs: **Bytecode VM** (program
+  dropdown, Open Program..., Run button, output text box) and **Machines**
+  (machine list, details, Start/Stop, New/Delete, run log). `NewMachineDialog`
+  collects the fields for a new machine
 - `gui/Programs/` — bundled example programs (`factorial.txt`, `countdown.txt`)
 - `tests/` — dependency-free C# test runner for the VM core;
-  `tests/Radium.Engine.Tests/` — checks that the WHP guest boots
+  `tests/Radium.Engine.Tests/` — 24 tests for configs, the store, the manager
+  and the WHP lifecycle
 - `legacy/` — the original Node.js bytecode VM (moved here; no longer used by the GUI)
 
 ## Instruction set (assembly lines)
@@ -106,6 +111,27 @@ One virtual processor is created. `processors` accepts only 1 today.
 WHP is the execution backend, not the product architecture. The machine model
 in `VirtualMachine` and the `IBootSource` abstraction do not depend on it.
 
+## The manager
+
+The **Machines** tab lists the config files in `%APPDATA%\Radium\Machines`.
+
+| Action | Effect |
+|--------|--------|
+| New... | Name, memory and boot image, saved as a new config file |
+| Delete | Removes the config file after you confirm; the boot image stays |
+| Refresh | Reads the folder again |
+| Start | Runs the selected machine on a background thread. The window stays usable |
+| Stop | Asks the running machine to stop |
+
+Start is disabled while a machine runs, and Delete is refused for the running
+machine. Errors appear in the machine log and in the details box.
+
+Guest output: after a run, the manager reads printable text at guest address
+`0x2000`, the address the tiny guest writes to. There is no guest console yet,
+so a boot image shows its text only if it writes to that address.
+
+The GUI calls `VmManager` only. WHP calls stay in `engine/`.
+
 ## Two execution environments
 
 Radium has two separate ways to run code. Do not merge them.
@@ -115,8 +141,9 @@ Radium has two separate ways to run code. Do not merge them.
 | Bytecode VM (`core/`) | Radium assembly | Managed C#, in-process |
 | Windows guest (`engine/`) | Real x86 machine code | Windows hypervisor, WHP API |
 
-In the GUI, the program dropdown runs bytecode programs. "WHP tiny guest"
-boots the real x86 guest and shows the message it writes.
+In the GUI, the Bytecode VM tab runs bytecode programs. "WHP tiny guest"
+boots the real x86 guest and shows the message it writes. The Machines tab
+runs saved machines on the real x86 machine model.
 
 ## Windows APIs used
 
