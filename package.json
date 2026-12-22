@@ -1,0 +1,10 @@
+{
+  "name": "radium",
+  "version": "0.1.0",
+  "description": "Radium - a VirtualBox-inspired VM platform core (VMM / Machine / VCPU / VM)",
+  "type": "module",
+  "scripts": {
+    "start": "node examples/demo.mjs",
+    "test": "node --test tests/vm.test.mjs"
+  }
+}
