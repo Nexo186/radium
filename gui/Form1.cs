@@ -1,0 +1,119 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Forms;
+
+namespace Radium.GUI;
+
+public partial class Form1 : Form
+{
+    private string _filePath = "";
+    private readonly Button _openButton;
+    private readonly TextBox _fileLabel;
+    private readonly Button _runButton;
+    private readonly RichTextBox _output;
+
+    public Form1()
+    {
+        Text = "Radium GUI";
+        ClientSize = new Size(720, 480);
+
+        _openButton = new Button { Text = "Open Program...", Width = 120 };
+        _openButton.Click += (s, e) => OpenProgram();
+
+        _fileLabel = new TextBox { ReadOnly = true, Dock = DockStyle.Top, Height = 24 };
+        _fileLabel.Text = "No program selected (runs examples/demo.mjs)";
+
+        _runButton = new Button { Text = "Run", Width = 80 };
+        _runButton.Click += (s, e) => Run();
+
+        _output = new RichTextBox { Dock = DockStyle.Fill };
+        _output.ScrollBars = RichTextBoxScrollBars.Vertical;
+
+        Controls.Add(_openButton);
+        Controls.Add(_fileLabel);
+        Controls.Add(_runButton);
+        Controls.Add(_output);
+    }
+
+    private void OpenProgram()
+    {
+        using var dlg = new OpenFileDialog
+        {
+            Filter = "Assembly files (*.txt)|*.txt",
+            Title = "Select a Radium VM program (.txt)"
+        };
+        if (dlg.ShowDialog() == DialogResult.OK)
+        {
+            _filePath = dlg.FileName;
+            _fileLabel.Text = Path.GetFileName(_filePath);
+        }
+    }
+
+    private void Run()
+    {
+        string repoRoot;
+        try
+        {
+            repoRoot = FindRepoRoot();
+        }
+        catch (Exception ex)
+        {
+            _output.AppendText("Error finding project root: " + ex.Message + "\n");
+            return;
+        }
+
+        string runner;
+        string program;
+        if (string.IsNullOrEmpty(_filePath))
+        {
+            program = Path.Combine(repoRoot, "examples", "demo.mjs");
+            runner = program;
+        }
+        else
+        {
+            program = _filePath;
+            runner = Path.Combine(repoRoot, "examples", "vm-run.mjs");
+        }
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = "node",
+            Arguments = "\"" + runner + "\" \"" + program + "\"",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            CreateNoWindow = true
+        };
+        _output.Clear();
+        try
+        {
+            using var p = Process.Start(psi);
+            if (p == null)
+            {
+                _output.AppendText("Failed to start node.\n");
+                return;
+            }
+            string text = p.StandardOutput.ReadToEnd();
+            p.WaitForExit();
+            _output.AppendText(text);
+            if (p.ExitCode != 0)
+            {
+                _output.AppendText($"\n[exit code {p.ExitCode}]\n");
+            }
+        }
+        catch (Exception ex)
+        {
+            _output.AppendText("Error: " + ex.Message + "\n");
+        }
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "package.json")))
+        {
+            dir = dir.Parent;
+        }
+        return dir?.FullName ?? AppContext.BaseDirectory;
+    }
+}

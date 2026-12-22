@@ -13,6 +13,9 @@ on this machine: Node.js (ES modules, no dependencies).
 - `src/vmm.js` - VMM: creates/manages machines, runs all vCPUs
 - `src/devices.js` - ConsoleDevice
 - `examples/demo.mjs` - demo: factorial(5) and a countdown
+- `examples/vm-run.mjs` - run a single program from a .txt file
+- `examples/factorial.txt`, `examples/countdown.txt` - example programs
+- `gui/` - WinForms GUI (see below)
 - `tests/vm.test.mjs` - tests (node:test)
 
 ## Instruction set
@@ -47,4 +50,25 @@ Run tests:
 
 ```
 node --test tests/vm.test.mjs
+```
+
+## GUI
+
+A WinForms front-end lives in `gui/`. It runs the Node-based core on a
+selected `.txt` program (or the built-in demo when none is selected) and
+shows the output in a text box.
+
+Build and run it (requires the .NET SDK with the Windows Desktop runtime,
+which is installed on this machine):
+
+```
+dotnet build gui/Radium.GUI.csproj
+dotnet run --project gui
+```
+
+Individual programs can be run without the GUI:
+
+```
+node examples/vm-run.mjs examples/factorial.txt
+node examples/vm-run.mjs examples/countdown.txt
 ```

@@ -1,0 +1,10 @@
+LOAD r0 3
+LOAD r1 1
+loop:
+OUT r0
+SUB r0 r1
+CMP r0 r1
+JZ end
+JMP loop
+end:
+HALT
