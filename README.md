@@ -1,8 +1,8 @@
 # Radium
 
 Radium is a small VM platform: a bytecode VM core with a WinForms GUI,
-built on the stack installed on this machine (Windows 10, .NET 10 SDK with
-the Windows Desktop runtime).
+built on the stack installed on this machine (Windows 11 Pro, .NET 10 SDK
+with the Windows Desktop runtime).
 
 The GUI has **no external runtime dependency** — the VM core is pure C#
 (`core/`), and the GUI runs assembled programs in-process.

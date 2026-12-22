@@ -3,7 +3,7 @@
 ## What it is
 
 Radium is a small VM platform with a WinForms GUI, built with the stack on
-this machine (Windows 10, .NET 10 SDK with the Windows Desktop runtime).
+this machine (Windows 11 Pro, .NET 10 SDK with the Windows Desktop runtime).
 It is a self-contained bytecode VM plus a GUI front-end — not a hypervisor.
 
 The GUI has no external runtime dependency: the VM core is pure C#
@@ -46,6 +46,9 @@ the GUI.
 ## Notes
 
 - `bin/` and `obj/` are git-ignored via `.gitignore`.
-- Hyper-V GPU-PV work was not done: the host failed the prerequisite checks
-  (virtualization disabled, Hyper-V not installed, no `Get-VMPartitionableGpu`,
-  non-elevated shell), and the user declined that path.
+- GPU-PV status: the host is Windows 11 Pro (build 26300.9818) with an Intel
+  UHD Graphics 630 and an NVIDIA Quadro P1000. Prerequisites currently fail
+  (UEFI virtualization disabled, Hyper-V not installed, non-elevated shell),
+  so `Get-VMHostPartitionableGpu` (the Windows 11 cmdlet) has not yet reported
+  any partitionable GPU. The user will enable Intel VT-x and Hyper-V, then
+  re-run the elevated checks; no GPU-PV code has been written yet.
