@@ -25,7 +25,8 @@ public partial class Form1 : Form
             "Demo (factorial + countdown)",
             "factorial (Programs/factorial.txt)",
             "countdown (Programs/countdown.txt)",
-            "Custom..."
+            "Custom...",
+            "WHP tiny guest (real x86 code)"
         });
         _programBox.SelectedIndex = 0;
 
@@ -95,6 +96,9 @@ public partial class Form1 : Form
             case 2:
                 RunProgram("countdown", SafeReadProgram("countdown"));
                 break;
+            case 4: // WHP tiny guest — runs real x86 code on the Windows hypervisor
+                RunWhpGuest();
+                break;
             default:
                 if (string.IsNullOrEmpty(_filePath))
                 {
@@ -110,6 +114,25 @@ public partial class Form1 : Form
                     _output.AppendText("Error: " + ex.Message + "\r\n");
                 }
                 break;
+        }
+    }
+
+    private void RunWhpGuest()
+    {
+        const string message = "Hello from Radium guest!";
+        _output.AppendText("== WHP tiny guest ==\r\n");
+        if (!Engine.TinyGuest.IsHypervisorPresent(out string detail))
+        {
+            _output.AppendText("WHP unavailable: " + detail + "\r\n");
+            return;
+        }
+        try
+        {
+            _output.AppendText("Guest output: " + Engine.TinyGuest.RunMessage(message) + "\r\n");
+        }
+        catch (Exception ex)
+        {
+            _output.AppendText("Error: " + ex.Message + "\r\n");
         }
     }
 

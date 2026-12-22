@@ -10,10 +10,15 @@ The GUI has **no external runtime dependency** — the VM core is pure C#
 ## Layout
 
 - `core/` — `Radium.Core` (.NET 10 class library): assembler + VCPU interpreter
+- `engine/` — `Radium.Engine`: windows-native virtualization backend. It runs real
+  x86 code on the Windows Hypervisor Platform (WHP, `WinHvPlatform.dll`) through
+  P/Invoke. `TinyGuest` boots a small real-mode guest that writes a message into
+  guest memory; `WhpNative` holds the native declarations.
 - `gui/` — `Radium.GUI` (WinForms app): program dropdown, Open Program...,
   Run button, output text box
 - `gui/Programs/` — bundled example programs (`factorial.txt`, `countdown.txt`)
-- `tests/` — dependency-free C# test runner for the VM core
+- `tests/` — dependency-free C# test runner for the VM core;
+  `tests/Radium.Engine.Tests/` — checks that the WHP guest boots
 - `legacy/` — the original Node.js bytecode VM (moved here; no longer used by the GUI)
 
 ## Instruction set (assembly lines)
@@ -42,7 +47,29 @@ Labels are declared on their own line, e.g. `loop:`.
 dotnet build gui/Radium.GUI.csproj
 dotnet run --project gui
 dotnet run --project tests/Radium.Core.Tests.csproj
+dotnet run --project tests/Radium.Engine.Tests/Radium.Engine.Tests.csproj
 ```
+
+The engine test prints `SKIP` when no hypervisor is present, so it never fails
+on a host without WHP.
+
+## Two execution environments
+
+Radium has two separate ways to run code. Do not merge them.
+
+| Environment | Runs | Code |
+|-------------|------|------|
+| Bytecode VM (`core/`) | Radium assembly | Managed C#, in-process |
+| Windows guest (`engine/`) | Real x86 machine code | Windows hypervisor, WHP API |
+
+In the GUI, the program dropdown runs bytecode programs. "WHP tiny guest"
+boots the real x86 guest and shows the message it writes.
+
+## Windows APIs used
+
+- Windows Hypervisor Platform — virtual processor, guest memory mapping
+- Present plan: Virtual Disk APIs for images, Hyper-V APIs for management,
+  DirectX/WDDM for display, IOMMU for device isolation
 
 ## Legacy Node VM
 

@@ -8,4 +8,9 @@
   <ItemGroup>
     <ProjectReference Include="..\core\Radium.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Keep the engine test project out of this project's default glob. -->
+    <Compile Remove="Radium.Engine.Tests\**" />
+    <None Remove="Radium.Engine.Tests\**" />
+  </ItemGroup>
 </Project>

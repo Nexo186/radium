@@ -27,6 +27,13 @@ the GUI.
 - `gui/Programs/factorial.txt`, `gui/Programs/countdown.txt` — bundled examples
 - `tests/Radium.Core.Tests.csproj`, `tests/Program.cs` — dependency-free C#
   test runner for the VM core (6 passing tests)
+- `engine/Radium.Engine.csproj`, `engine/TinyGuest.cs`, `engine/WhpNative.cs` —
+  windows-native virtualization backend on the Windows Hypervisor Platform
+  (WHP, P/Invoke into `WinHvPlatform.dll`): creates a partition, maps 64 KiB of
+  guest memory at GPA 0, creates one VP, loads a real-mode x86 guest at GPA
+  0x1000, runs it to `int3`, and returns the message it wrote to GPA 0x2000
+- `tests/Radium.Engine.Tests/` — prints PASS/FAIL for the WHP guest; prints
+  SKIP when no hypervisor is present, so it never fails on a bare host
 - `legacy/` — original Node.js bytecode VM (`src/`, `examples/`, `tests/`,
   `package.json`, `README.md`), kept for reference; still runnable with Node
 
@@ -41,7 +48,20 @@ the GUI.
 - `dotnet build gui/Radium.GUI.csproj`
 - `dotnet run --project gui`
 - `dotnet run --project tests/Radium.Core.Tests.csproj`
+- `dotnet run --project tests/Radium.Engine.Tests/Radium.Engine.Tests.csproj`
 - Legacy: `node legacy/examples/demo.mjs`, `node --test legacy/tests/vm.test.mjs`
+
+## Architecture rule
+
+Keep the two execution environments separate. `Radium.Core` is a bytecode VM
+for Radium assembly, in managed C#. `Radium.Engine` is the machine engine for
+real x86 code and calls the Windows hypervisor. The bytecode interpreter must
+never carry x86 virtualization duties.
+
+A full VM (disk image, display, networking, snapshots) would need more Windows
+APIs: Virtual Disk APIs, Hyper-V management APIs, DirectX/WDDM and IOMMU.
+None of that exists yet. The GUI is a manager for bytecode programs plus one
+WHP guest entry.
 
 ## Notes
 
