@@ -27,6 +27,7 @@ internal static partial class WhpNative
     // WHV_RUN_VP_EXIT_REASON (x64)
     internal const int ExitReasonException = 0x00001002;
     internal const int ExitReasonHalt = 0x00000008;
+    internal const int ExitReasonCanceled = 0x00002001;
 
     // WHV_X64_EXCEPTION_TYPE
     internal const byte ExceptionBreakpointTrap = 0x03;
@@ -110,6 +111,9 @@ internal static partial class WhpNative
 
     [LibraryImport(Lib, SetLastError = false)]
     internal static unsafe partial int WHvRunVirtualProcessor(IntPtr partition, uint vpIndex, byte* exitContext, uint exitContextSizeInBytes);
+
+    [LibraryImport(Lib, SetLastError = false)]
+    internal static partial int WHvCancelRunVirtualProcessor(IntPtr partition, uint vpIndex, uint flags);
 
     private const uint MemCommit = 0x00001000;
     private const uint MemRelease = 0x00008000;

@@ -27,13 +27,25 @@ the GUI.
 - `gui/Programs/factorial.txt`, `gui/Programs/countdown.txt` — bundled examples
 - `tests/Radium.Core.Tests.csproj`, `tests/Program.cs` — dependency-free C#
   test runner for the VM core (6 passing tests)
-- `engine/Radium.Engine.csproj`, `engine/TinyGuest.cs`, `engine/WhpNative.cs` —
-  windows-native virtualization backend on the Windows Hypervisor Platform
-  (WHP, P/Invoke into `WinHvPlatform.dll`): creates a partition, maps 64 KiB of
-  guest memory at GPA 0, creates one VP, loads a real-mode x86 guest at GPA
-  0x1000, runs it to `int3`, and returns the message it wrote to GPA 0x2000
-- `tests/Radium.Engine.Tests/` — prints PASS/FAIL for the WHP guest; prints
-  SKIP when no hypervisor is present, so it never fails on a bare host
+- `engine/` — windows-native virtualization backend on the Windows Hypervisor
+  Platform (WHP, P/Invoke into `WinHvPlatform.dll`):
+  - `VirtualMachine.cs` — lifecycle (`Created`/`Running`/`Stopped`/`Faulted`),
+    `Start`/`Stop`/`Reset`/`Inspect`, guest memory sized from `memory_mb`, one
+    VP (VP0), boot image copied to GPA 0x1000 and run in real mode. The run
+    thread owns the WHP handles; `Stop`/`Dispose` only set a flag and send the
+    cancel call
+  - `VmConfig.cs` — the JSON machine file (`name`, `architecture`, `memory_mb`,
+    `processors`, `backend`, `boot{type,path}`, reserved `boot_order`),
+    snake_case JSON, validation, relative boot paths from the config folder
+  - `BootSource.cs` — `IBootSource` abstraction; `BinaryBootSource`,
+    `MemoryBootSource`; `BootSourceFactory` refuses `disk`/`optical` for now
+  - `VmStore.cs` — one config file per machine under `%APPDATA%\Radium\Machines`
+  - `TinyGuest.cs` — real-mode test guest: writes a message at GPA 0x2000, int3
+  - `WhpNative.cs` — native declarations
+- `tests/Radium.Engine.Tests/` — 21 tests: config parsing/validation, boot
+  factory, store, and the WHP lifecycle (boot, inspect, reset, stop of a
+  spinning guest from another thread, dispose during a run, fault and
+  recovery). WHP tests print SKIP on a host without the hypervisor
 - `legacy/` — original Node.js bytecode VM (`src/`, `examples/`, `tests/`,
   `package.json`, `README.md`), kept for reference; still runnable with Node
 
@@ -58,10 +70,21 @@ for Radium assembly, in managed C#. `Radium.Engine` is the machine engine for
 real x86 code and calls the Windows hypervisor. The bytecode interpreter must
 never carry x86 virtualization duties.
 
-A full VM (disk image, display, networking, snapshots) would need more Windows
-APIs: Virtual Disk APIs, Hyper-V management APIs, DirectX/WDDM and IOMMU.
-None of that exists yet. The GUI is a manager for bytecode programs plus one
-WHP guest entry.
+`processors` accepts only 1. More processors are reserved, not implemented,
+and the config refuses them so the file never promises SMP by accident.
+
+WHP is the execution backend, not the product architecture. The machine model
+(`VirtualMachine`, `VmConfig`, `IBootSource`) does not depend on WHP internals.
+
+Boot strategy: custom bootable binary images now; ordinary Linux/Windows ISOs
+later. Out of scope until then: BIOS/UEFI firmware, PCI bus, SATA/AHCI/NVMe,
+CD-ROM devices, GPU passthrough. The config format already reserves `disk`,
+`optical` and `boot_order` so those devices do not change the file format.
+
+A full VM (display, networking, snapshots) would need more Windows APIs:
+Virtual Disk APIs, Hyper-V management APIs, DirectX/WDDM and IOMMU. None of
+that exists yet. The GUI is a manager for bytecode programs plus one WHP guest
+entry; machine files are managed through `VmStore` in code, not in the GUI.
 
 ## Notes
 
