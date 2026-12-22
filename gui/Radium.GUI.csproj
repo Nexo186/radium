@@ -6,4 +6,10 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\core\Radium.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="Programs\*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

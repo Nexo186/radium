@@ -2,39 +2,33 @@
 
 ## What it is
 
-Radium is a minimal, VirtualBox-inspired VM platform core, implemented in
-Node.js (ES modules, no dependencies). It targets this machine (Windows 10)
-and uses the locally available Node.js (v26). It is not a full OS/hypervisor;
-it is a self-contained demo platform: a small bytecode VM plus the
-scaffolding that mirrors VirtualBox's layering (VMM → Machine → VCPU → VM,
-with a Console device).
+Radium is a small VM platform with a WinForms GUI, built with the stack on
+this machine (Windows 10, .NET 10 SDK with the Windows Desktop runtime).
+It is a self-contained bytecode VM plus a GUI front-end — not a hypervisor.
 
-Note: MinGW gcc exists on the machine but produces Windows `.exe` files
-that nothing here can execute (no Wine/WSL), so Node.js was chosen as the
-runnable stack.
+The GUI has no external runtime dependency: the VM core is pure C#
+(`core/Radium.Core`, .NET 10) and runs programs in-process. The original
+Node.js implementation is preserved under `legacy/` and is no longer used by
+the GUI.
 
 ## Repository
 
 - Path: `D:\develop\Radium`
 - Remote: https://github.com/Nexo186/radium (branch `main`)
-- Stack: Node.js only. A .NET WinForms GUI also lives in `gui/` (dotnet 10
-  SDK with the Windows Desktop runtime is installed).
+- Stack: C# / .NET 10 WinForms + .NET 10 class library. No NuGet packages.
 
 ## Layout
 
-- `src/asm.js` — assembler: instruction lines → bytecode (labels, immediates)
-- `src/vcpu.js` — VCPU: 16 registers (r0–r15), `zf` flag, value stack, and the
-  step-by-step interpreter; `runVcpu()` runs a VCPU until HALT
-- `src/vm.js` — VM: wraps assembled bytecode; `createVcpu()` makes a VCPU
-- `src/machine.js` — Machine: owns vCPUs + a console device
-- `src/vmm.js` — VMM: `createMachine()`, `listMachines()`, `runAll()`
-- `src/devices.js` — ConsoleDevice (writes to stdout)
-- `examples/demo.mjs` — demo: factorial(5) → `120`, countdown (3, 2)
-- `examples/vm-run.mjs` — run a single program from a .txt file
-  (`node examples/vm-run.mjs <file>`)
-- `examples/factorial.txt`, `examples/countdown.txt` — example programs
-- `gui/` — WinForms GUI (program dropdown, Run button, output textbox)
-- `tests/vm.test.mjs` — node:test tests (5 tests, all passing)
+- `core/Radium.Core.csproj`, `core/VmCore.cs` — assembler (lines → bytecode),
+  `RadiumVm`, and `Vcpu` (16 registers r0–r15, `zf`, value stack, `Step`/`Run`)
+- `gui/Radium.GUI.csproj`, `gui/Program.cs`, `gui/Form1.cs` — WinForms GUI:
+  program dropdown (Demo, factorial, countdown, Custom...), Open Program...,
+  Run button, output text box; errors are shown in the UI
+- `gui/Programs/factorial.txt`, `gui/Programs/countdown.txt` — bundled examples
+- `tests/Radium.Core.Tests.csproj`, `tests/Program.cs` — dependency-free C#
+  test runner for the VM core (6 passing tests)
+- `legacy/` — original Node.js bytecode VM (`src/`, `examples/`, `tests/`,
+  `package.json`, `README.md`), kept for reference; still runnable with Node
 
 ## Instruction set (assembly lines)
 
@@ -44,13 +38,14 @@ runnable stack.
 
 ## Usage
 
-- `node examples/demo.mjs`
-- `node --test tests/vm.test.mjs`
-- `node examples/vm-run.mjs examples/factorial.txt`
-- `dotnet build gui/Radium.GUI.csproj` then `dotnet run --project gui`
+- `dotnet build gui/Radium.GUI.csproj`
+- `dotnet run --project gui`
+- `dotnet run --project tests/Radium.Core.Tests.csproj`
+- Legacy: `node legacy/examples/demo.mjs`, `node --test legacy/tests/vm.test.mjs`
 
 ## Notes
 
-- The GUI spawns `node` processes to run programs (repo root is located by
-  walking up to the folder containing `package.json`).
 - `bin/` and `obj/` are git-ignored via `.gitignore`.
+- Hyper-V GPU-PV work was not done: the host failed the prerequisite checks
+  (virtualization disabled, Hyper-V not installed, no `Get-VMPartitionableGpu`,
+  non-elevated shell), and the user declined that path.

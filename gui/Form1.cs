@@ -1,7 +1,7 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Windows.Forms;
+using Radium.Core;
 
 namespace Radium.GUI;
 
@@ -22,18 +22,18 @@ public partial class Form1 : Form
         _programBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top, Height = 28 };
         _programBox.Items.AddRange(new object[]
         {
-            "Demo (runs examples/demo.mjs)",
-            "factorial (examples/factorial.txt)",
-            "countdown (examples/countdown.txt)",
+            "Demo (factorial + countdown)",
+            "factorial (Programs/factorial.txt)",
+            "countdown (Programs/countdown.txt)",
             "Custom..."
         });
-        _programBox.SelectedIndexChanged += (s, e) => SelectProgram();
+        _programBox.SelectedIndex = 0;
 
         _openButton = new Button { Text = "Open Program...", Width = 120 };
         _openButton.Click += (s, e) => OpenProgram();
 
         _fileLabel = new TextBox { ReadOnly = true, Dock = DockStyle.Top, Height = 24 };
-        _fileLabel.Text = "No program selected";
+        _fileLabel.Text = "Built-in demo";
 
         _runButton = new Button { Text = "Run", Width = 80 };
         _runButton.Click += (s, e) => Run();
@@ -48,28 +48,6 @@ public partial class Form1 : Form
         Controls.Add(_output);
     }
 
-    private void SelectProgram()
-    {
-        if (_programBox.SelectedIndex < 0) return;
-        switch (_programBox.SelectedIndex)
-        {
-            case 0: // Demo
-                _filePath = "";
-                break;
-            case 1: // factorial
-                _filePath = Path.Combine(FindRepoRoot(), "examples", "factorial.txt");
-                break;
-            case 2: // countdown
-                _filePath = Path.Combine(FindRepoRoot(), "examples", "countdown.txt");
-                break;
-            default: // Custom...
-                return;
-        }
-        _fileLabel.Text = string.IsNullOrEmpty(_filePath)
-            ? "No program selected (runs examples/demo.mjs)"
-            : Path.GetFileName(_filePath);
-    }
-
     private void OpenProgram()
     {
         using var dlg = new OpenFileDialog
@@ -81,73 +59,63 @@ public partial class Form1 : Form
         {
             _filePath = dlg.FileName;
             _fileLabel.Text = Path.GetFileName(_filePath);
+            _programBox.SelectedIndex = 3;
+        }
+    }
+
+    private static string ProgramPath(string name) => Path.Combine(AppContext.BaseDirectory, "Programs", name + ".txt");
+
+    private void RunProgram(string heading, string source)
+    {
+        _output.AppendText("== " + heading + " ==\r\n");
+        try
+        {
+            var vm = RadiumVm.FromSource(source);
+            var outputs = vm.CreateVcpu().Run();
+            foreach (string line in outputs) _output.AppendText(line + "\r\n");
+        }
+        catch (Exception ex)
+        {
+            _output.AppendText("Error: " + ex.Message + "\r\n");
         }
     }
 
     private void Run()
     {
-        string repoRoot;
-        try
-        {
-            repoRoot = FindRepoRoot();
-        }
-        catch (Exception ex)
-        {
-            _output.AppendText("Error finding project root: " + ex.Message + "\n");
-            return;
-        }
-
-        string runner;
-        string program;
-        if (string.IsNullOrEmpty(_filePath))
-        {
-            program = Path.Combine(repoRoot, "examples", "demo.mjs");
-            runner = program;
-        }
-        else
-        {
-            program = _filePath;
-            runner = Path.Combine(repoRoot, "examples", "vm-run.mjs");
-        }
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = "node",
-            Arguments = "\"" + runner + "\" \"" + program + "\"",
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            CreateNoWindow = true
-        };
         _output.Clear();
-        try
+        switch (_programBox.SelectedIndex)
         {
-            using var p = Process.Start(psi);
-            if (p == null)
-            {
-                _output.AppendText("Failed to start node.\n");
-                return;
-            }
-            string text = p.StandardOutput.ReadToEnd();
-            p.WaitForExit();
-            _output.AppendText(text);
-            if (p.ExitCode != 0)
-            {
-                _output.AppendText($"\n[exit code {p.ExitCode}]\n");
-            }
-        }
-        catch (Exception ex)
-        {
-            _output.AppendText("Error: " + ex.Message + "\n");
+            case 0: // Demo
+                RunProgram("factorial", SafeReadProgram("factorial"));
+                RunProgram("countdown", SafeReadProgram("countdown"));
+                break;
+            case 1:
+                RunProgram("factorial", SafeReadProgram("factorial"));
+                break;
+            case 2:
+                RunProgram("countdown", SafeReadProgram("countdown"));
+                break;
+            default:
+                if (string.IsNullOrEmpty(_filePath))
+                {
+                    _output.AppendText("Select a program with Open Program...\r\n");
+                    return;
+                }
+                try
+                {
+                    RunProgram(Path.GetFileName(_filePath), File.ReadAllText(_filePath));
+                }
+                catch (Exception ex)
+                {
+                    _output.AppendText("Error: " + ex.Message + "\r\n");
+                }
+                break;
         }
     }
 
-    private static string FindRepoRoot()
+    private static string SafeReadProgram(string name)
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "package.json")))
-        {
-            dir = dir.Parent;
-        }
-        return dir?.FullName ?? AppContext.BaseDirectory;
+        string path = ProgramPath(name);
+        return File.Exists(path) ? File.ReadAllText(path) : throw new FileNotFoundException("Program not found: " + path);
     }
 }
