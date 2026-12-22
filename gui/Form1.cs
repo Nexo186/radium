@@ -8,6 +8,7 @@ namespace Radium.GUI;
 public partial class Form1 : Form
 {
     private string _filePath = "";
+    private readonly ComboBox _programBox;
     private readonly Button _openButton;
     private readonly TextBox _fileLabel;
     private readonly Button _runButton;
@@ -18,11 +19,21 @@ public partial class Form1 : Form
         Text = "Radium GUI";
         ClientSize = new Size(720, 480);
 
+        _programBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top, Height = 28 };
+        _programBox.Items.AddRange(new object[]
+        {
+            "Demo (runs examples/demo.mjs)",
+            "factorial (examples/factorial.txt)",
+            "countdown (examples/countdown.txt)",
+            "Custom..."
+        });
+        _programBox.SelectedIndexChanged += (s, e) => SelectProgram();
+
         _openButton = new Button { Text = "Open Program...", Width = 120 };
         _openButton.Click += (s, e) => OpenProgram();
 
         _fileLabel = new TextBox { ReadOnly = true, Dock = DockStyle.Top, Height = 24 };
-        _fileLabel.Text = "No program selected (runs examples/demo.mjs)";
+        _fileLabel.Text = "No program selected";
 
         _runButton = new Button { Text = "Run", Width = 80 };
         _runButton.Click += (s, e) => Run();
@@ -30,10 +41,33 @@ public partial class Form1 : Form
         _output = new RichTextBox { Dock = DockStyle.Fill };
         _output.ScrollBars = RichTextBoxScrollBars.Vertical;
 
+        Controls.Add(_programBox);
         Controls.Add(_openButton);
         Controls.Add(_fileLabel);
         Controls.Add(_runButton);
         Controls.Add(_output);
+    }
+
+    private void SelectProgram()
+    {
+        if (_programBox.SelectedIndex < 0) return;
+        switch (_programBox.SelectedIndex)
+        {
+            case 0: // Demo
+                _filePath = "";
+                break;
+            case 1: // factorial
+                _filePath = Path.Combine(FindRepoRoot(), "examples", "factorial.txt");
+                break;
+            case 2: // countdown
+                _filePath = Path.Combine(FindRepoRoot(), "examples", "countdown.txt");
+                break;
+            default: // Custom...
+                return;
+        }
+        _fileLabel.Text = string.IsNullOrEmpty(_filePath)
+            ? "No program selected (runs examples/demo.mjs)"
+            : Path.GetFileName(_filePath);
     }
 
     private void OpenProgram()

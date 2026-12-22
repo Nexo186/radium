@@ -54,9 +54,9 @@ node --test tests/vm.test.mjs
 
 ## GUI
 
-A WinForms front-end lives in `gui/`. It runs the Node-based core on a
-selected `.txt` program (or the built-in demo when none is selected) and
-shows the output in a text box.
+A WinForms front-end lives in `gui/`. It has a program dropdown (Demo,
+factorial, countdown, or Custom via Open Program...) and a Run button;
+the chosen program's output appears in a text box.
 
 Build and run it (requires the .NET SDK with the Windows Desktop runtime,
 which is installed on this machine):
