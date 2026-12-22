@@ -83,11 +83,37 @@ public partial class Form1 : Form
     private TabPage BuildProgramTab()
     {
         var page = new TabPage("Bytecode VM");
-        page.Controls.Add(_programBox);
-        page.Controls.Add(_openButton);
-        page.Controls.Add(_fileLabel);
-        page.Controls.Add(_runButton);
-        page.Controls.Add(_output);
+        page.Padding = new Padding(6);
+
+        // A table keeps every control visible. With plain Dock=Top on the old
+        // form the output box covered the file label and the Run button.
+        _programBox.Dock = DockStyle.Fill;
+        _fileLabel.Dock = DockStyle.Fill;
+        _openButton.Dock = DockStyle.Fill;
+        _runButton.Dock = DockStyle.Left;
+        _runButton.Width = 120;
+
+        var top = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3 };
+        top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        top.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
+        top.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        top.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
+        top.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        top.Controls.Add(_programBox, 0, 0);
+        top.SetColumnSpan(_programBox, 2);
+        top.Controls.Add(_fileLabel, 0, 1);
+        top.Controls.Add(_openButton, 1, 1);
+        top.Controls.Add(_runButton, 0, 2);
+        top.SetColumnSpan(_runButton, 2);
+
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 96));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.Controls.Add(top, 0, 0);
+        root.Controls.Add(_output, 0, 1);
+
+        page.Controls.Add(root);
         return page;
     }
 
