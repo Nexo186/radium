@@ -4,8 +4,10 @@ Radium is a small VM platform: a bytecode VM core with a WinForms GUI,
 built on the stack installed on this machine (Windows 11 Pro, .NET 10 SDK
 with the Windows Desktop runtime).
 
-The GUI has **no external runtime dependency** — the VM core is pure C#
-(`core/`), and the GUI runs assembled programs in-process.
+The Bytecode VM tab has **no external runtime dependency** — the VM core is
+pure C# (`core/`) and runs assembled programs in-process. The Machines tab
+and the WHP tiny guest additionally require the Windows hypervisor (WHP)
+to be present.
 
 ## Layout
 
@@ -24,8 +26,9 @@ The GUI has **no external runtime dependency** — the VM core is pure C#
   collects the fields for a new machine
 - `gui/Programs/` — bundled example programs (`factorial.txt`, `countdown.txt`)
 - `tests/` — dependency-free C# test runner for the VM core;
-  `tests/Radium.Engine.Tests/` — 24 tests for configs, the store, the manager
-  and the WHP lifecycle
+  `tests/Radium.Engine.Tests/` — tests for configs, the store, the manager
+  and the WHP lifecycle. 24 checks run when a hypervisor is present; 14 run
+  without one (the WHP-dependent ones are skipped)
 - `legacy/` — the original Node.js bytecode VM (moved here; no longer used by the GUI)
 
 ## Instruction set (assembly lines)
@@ -57,8 +60,8 @@ dotnet run --project tests/Radium.Core.Tests.csproj
 dotnet run --project tests/Radium.Engine.Tests/Radium.Engine.Tests.csproj
 ```
 
-The engine test prints `SKIP` when no hypervisor is present, so it never fails
-on a host without WHP.
+When no hypervisor is present the engine test prints a single `SKIP WHP
+machine tests` line, skips the WHP-dependent checks, and still passes.
 
 ## Machines
 
@@ -141,9 +144,23 @@ Radium has two separate ways to run code. Do not merge them.
 | Bytecode VM (`core/`) | Radium assembly | Managed C#, in-process |
 | Windows guest (`engine/`) | Real x86 machine code | Windows hypervisor, WHP API |
 
-In the GUI, the Bytecode VM tab runs bytecode programs. "WHP tiny guest"
-boots the real x86 guest and shows the message it writes. The Machines tab
-runs saved machines on the real x86 machine model.
+In the GUI, the Bytecode VM tab runs bytecode programs. Its program dropdown
+also has a "WHP tiny guest (real x86 code)" entry, which boots the real x86
+guest on the calling (UI) thread and shows the message it writes. The
+Machines tab runs saved machines on the real x86 machine model, on a
+background thread via `VmManager`.
+
+## Known limits
+
+- Bytecode `Run()` has no step limit or cancellation: a program that loops
+  forever (e.g. `JMP` to itself) hangs the Bytecode VM tab, because it runs
+  on the UI thread. The Machines tab does not have this problem.
+- Guest memory is committed up front for the full `memory_mb` (up to the
+  4096 MB maximum), so a large machine commits that much host RAM at start.
+- `ReadGuestText()` does not bounds-check the guest address against the
+  allocated memory; callers use the fixed output address `0x2000`.
+- A config file that fails to parse is silently skipped by `VmStore.List()`,
+  so such a machine disappears from the list with no error shown.
 
 ## Windows APIs used
 
